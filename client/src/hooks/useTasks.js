@@ -3,7 +3,7 @@ import {io} from "socket.io-client";
 import api from "../api/axios";
 
 //connect to socket server once
-const socket = io("http://localhost:5000",{
+const socket = io("http://localhost:3000",{
     transports:["websocket"],
     autoConnect:false
 });
