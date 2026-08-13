@@ -8,7 +8,7 @@ const socket = io("http://localhost:3000",{
     autoConnect:false
 });
 
-const useTask = (projectId) =>{
+const useTasks = (projectId) =>{
     const[tasks,setTasks] = useState([]);
     const[loading, setLoading] = useState(true);
 
@@ -51,7 +51,7 @@ const useTask = (projectId) =>{
         });
         
         socket.on("task:deleted",({taskId})=>{
-            setTask((prev)=> prev.filter((t)=>t._id !== taskId));
+            setTasks((prev)=> prev.filter((t)=>t._id !== taskId));
         });
         
         //cleanup when leaving the board
@@ -81,7 +81,7 @@ const useTask = (projectId) =>{
             description,
             projectId,
         });
-        res.data.data;
+         return res.data.data;
     };
 
     return{tasks,loading,updateTaskStatus,createAiTask};
