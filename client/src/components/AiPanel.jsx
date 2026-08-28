@@ -7,7 +7,7 @@ const AiPanel = ({ projectId, onTaskCreated, createAiTask }) => {
   const [error, setError]           = useState("");
   const [created, setCreated]       = useState(null);
 
-  const handleGenerate = async () => {
+  const handleGenerate = async () => {  
     if (!title.trim()) return;
     setLoading(true);
     setError("");
