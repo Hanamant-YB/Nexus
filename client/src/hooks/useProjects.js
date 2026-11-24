@@ -35,7 +35,33 @@ const useProjects = () => {
 
         }
     };
-    return {projects,loading, error, createProject};
+
+      // NEW — edit project name and description
+  const editProject = async (projectId, name, description) => {
+    try {
+      const res = await api.patch(`/projects/${projectId}`, {
+        name, description,
+      });
+      // Update the project in local state
+      setProjects(prev =>
+        prev.map(p => p._id === projectId ? res.data.data : p)
+      );
+      return res.data.data;
+    } catch (err) {
+      throw new Error(err.response?.data?.message || "Failed to update project");
+    }
+  };
+
+  // NEW — delete project and remove from state
+  const deleteProject = async (projectId) => {
+    try {
+      await api.delete(`/projects/${projectId}`);
+      setProjects(prev => prev.filter(p => p._id !== projectId));
+    } catch (err) {
+      throw new Error(err.response?.data?.message || "Failed to delete project");
+    }
+  };
+    return {projects,loading, error, createProject, editProject, deleteProject};
 }
 
 export default useProjects;

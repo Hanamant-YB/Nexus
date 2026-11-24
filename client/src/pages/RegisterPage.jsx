@@ -2,6 +2,8 @@ import{useState} from 'react';
 import { useNavigate,Link } from 'react-router-dom';
 import api from"../api/axios";
 import useAuthStore from"../store/authStore";
+import toast from "react-hot-toast";
+import PageWrapper from "../components/PageWrapper";
 
 const RegisterPage =()=>{
     const navigate = useNavigate();
@@ -39,15 +41,20 @@ const RegisterPage =()=>{
             login(token,user);
 
             //go to dashboard
+            toast.success("Account created!");
             navigate("/dashboard");
         }catch(err){
-            setError(err.response?.data?.message || "Registration failed");
+            const msg = err.response?.data?.message || "Registration failed";
+            setError(msg);
+            toast.error(msg);
         }finally{
             setLoading(false);
         }
     };
 
     return(
+      <PageWrapper>
+        <div className="min-h-screen bg-gray-950 text-white flex flex-col">
         <div className="min-h-screen bg-gray-950 flex items-center justify-center px-4">
             <div className="w-full max-w-md">
              {/* Logo */}
@@ -119,7 +126,9 @@ const RegisterPage =()=>{
           </form>
         </div>
       </div>
-    </div>    
+    </div>
+    </div>
+    </PageWrapper>    
   );
 };
 

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import toast from "react-hot-toast";
 
 const AiPanel = ({ projectId, onTaskCreated, createAiTask }) => {
   const [title, setTitle]           = useState("");
@@ -16,11 +17,13 @@ const AiPanel = ({ projectId, onTaskCreated, createAiTask }) => {
     try {
       const task = await createAiTask(title, description, projectId);
       setCreated(task);
+      toast.success("AI task created!");
       setTitle("");
       setDescription("");
       if (onTaskCreated) onTaskCreated(task);
     } catch (err) {
       setError(err.response?.data?.message || "AI generation failed");
+      toast.error("AI generation failed. Try again.");
     } finally {
       setLoading(false);
     }

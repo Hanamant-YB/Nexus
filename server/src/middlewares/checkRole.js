@@ -4,7 +4,7 @@ const {AppError} = require("../middlewares/errorHandler");
 const checkRole = (...allowedRoles) =>{
     return async (req,res,next)=>{
         try{
-            const projectId =  req.body.projectId || req.params.projectId || req.query.projectId;
+            const projectId =  req.body?.id || req.params.id || req.query?.id;
             if(!projectId){
                 return next(new AppError("project ID is required",400));
             }

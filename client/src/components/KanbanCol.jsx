@@ -9,7 +9,7 @@ const COL_STYLES = {
   "done":        { dot: "bg-green-500",  label: "Done" },
 };
 
-const KanbanCol = ({ status, tasks }) => {
+const KanbanCol = ({ status, tasks,onTaskClick }) => {
   const { setNodeRef, isOver } = useDroppable({ id: status });
   const style = COL_STYLES[status];
 
@@ -36,7 +36,9 @@ const KanbanCol = ({ status, tasks }) => {
       >
         <div className="flex flex-col gap-3 flex-1">
           {tasks.map((task) => (
-            <TaskCard key={task._id} task={task} />
+            <TaskCard key={task._id}
+             task={task}       
+             onClick={() => onTaskClick(task)}/>
           ))}
           {tasks.length === 0 && (
             <div className="flex-1 border-2 border-dashed border-gray-800 rounded-xl flex items-center justify-center">

@@ -138,6 +138,20 @@ const deleteTask = async(taskId,req) =>{
     return {message:"Task deleted successfully"};
 };
 
+
+// Get all tasks assigned to the logged-in user
+const getMyTasks = async (userId) => {
+  const tasks = await Task.find({ assignedTo: userId })
+    .populate("projectId", "name")        // show which project each task belongs to
+    .populate("assignedTo", "name email")
+    .populate("createdBy",  "name email")
+    .sort({ dueDate: 1, createdAt: -1 }); // overdue / soonest due first
+
+  return tasks;
+};
+
+
+
 module.exports = {
-    createTask,getTasks,getTaskById,updateTask,deleteTask,
+    createTask,getTasks,getTaskById,updateTask,deleteTask,getMyTasks,
 };

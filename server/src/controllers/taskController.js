@@ -1,4 +1,4 @@
-const{createTask,getTasks,getTaskById,updateTask,deleteTask} = require("../services/taskService");
+const{createTask,getTasks,getTaskById,updateTask,deleteTask,getMyTasks} = require("../services/taskService");
 
 //post for task create
 const create = async(req,res,next)=>{
@@ -65,5 +65,22 @@ const taskDelete = async(req,res,next)=>{
         next(err);
     }
 };
+// get all task belonged to me
+const getMyTasksAll = async(req,res,next)=>{
+    try
+    {
+        const userId = req.user.id;
+        const tasks = await getMyTasks(userId);
 
-module.exports = {create,getTasksAll,getOneTaskById,taskUpdate,taskDelete};
+        return res.status(200).json({
+            success:true,
+            count:tasks.length,
+            data:tasks
+        });
+    }catch(err){
+        next(err);
+    }
+};
+
+
+module.exports = {create,getTasksAll,getOneTaskById,taskUpdate,taskDelete,getMyTasksAll};

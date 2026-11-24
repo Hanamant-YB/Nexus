@@ -84,7 +84,49 @@ const useTasks = (projectId) =>{
          return res.data.data;
     };
 
-    return{tasks,loading,updateTaskStatus,createAiTask};
+    const createTask = async (taskData) => {
+    try {
+        const res = await api.post("/tasks", {
+        ...taskData,
+        projectId,
+        });
+        // Socket event will add it to the board automatically
+        // but we return it in case the caller needs it
+        return res.data.data;
+    } catch (err) {
+        throw new Error(
+        err.response?.data?.message || "Failed to create task"
+        );
+    }
+    };
+
+    const deleteTask = async (taskId) => {
+    try {
+        await api.delete(`/tasks/${taskId}`);
+        // Socket fires task:deleted — existing listener removes it from state
+        // No need to manually update state here
+    } catch (err) {
+        throw new Error(
+        err.response?.data?.message || "Failed to delete task"
+        );
+    }
+    };
+
+    const editTask = async (taskId, updates) => {
+    try {
+        const res = await api.patch(`/tasks/${taskId}`, updates);
+        // Socket fires task:updated — existing listener updates state
+        return res.data.data;
+    } catch (err) {
+        throw new Error(
+        err.response?.data?.message || "Failed to update task"
+        );
+    }
+    };
+
+
+
+    return{tasks,loading,updateTaskStatus,createAiTask,createTask,deleteTask, editTask};
 };
 
 export default useTasks;

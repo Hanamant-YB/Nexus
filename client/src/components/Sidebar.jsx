@@ -32,6 +32,16 @@ const Sidebar =({projects = [] })=>{
                 >
                     Dashboard
                 </button>
+                <button
+                        onClick={() => navigate("/my-tasks")}
+                        className={`w-full text-left px-3 py-2 rounded-lg text-sm transition ${
+                            location.pathname === "/my-tasks"
+                            ? "bg-indigo-600 text-white"
+                            : "text-gray-400 hover:text-white hover:bg-gray-800"
+                        }`}
+                        >
+                        My Tasks
+                </button>
 
                 {/* Project list*/}
                 {projects.length > 0 && (

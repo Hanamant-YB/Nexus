@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const checkRole = require("../middlewares/checkRole");
-const{create,getTasksAll,getOneTaskById,taskUpdate,taskDelete} = require("../controllers/taskController");
+const{create,getTasksAll,getOneTaskById,taskUpdate,taskDelete,getMyTasksAll} = require("../controllers/taskController");
 const {verifyToken} = require("../middlewares/verifyToken");
 const {createIntelligent} = require("../controllers/aiController");
 
@@ -21,6 +21,7 @@ router.post("/tasks",verifyToken,checkRole("owner","admin"),create);
 //get all tasks any project member can view
 router.get("/tasks",verifyToken,getTasksAll);
 
+router.get("/tasks/my-tasks",verifyToken,getMyTasksAll);
 //get one task from any project member can view
 router.get("/tasks/:id",verifyToken,getOneTaskById);
 

@@ -1,4 +1,11 @@
 const express = require("express");
+const path = require("path");
+
+require("dotenv").config({
+    path: path.resolve(__dirname, "../.env")
+});
+const userRoutes = require("./routes/userRoutes");
+
 const cors = require("cors");
 const connectDb = require("./config/connectDb");
 const { errorHandler } = require("./middlewares/errorHandler");
@@ -9,7 +16,7 @@ const http = require("http");
 const {Server} = require("socket.io");
 const registerSocketHandlers = require("./sockets");
 
-require("dotenv").config();
+
 
 
 const app = express();
@@ -23,6 +30,7 @@ const io = new Server(server,{
         origin:process.env.CLIENT_ORIGIN
     }
 });
+app.set("io",io)
 //MAKE IT IO ACCESSIABLE ANYWHERE VIA APP.GET("IO")
 
 app.use(cors());
@@ -30,16 +38,18 @@ app.use(express.json());
 
 const logrequest = (req,res,next) =>{
     console.log(`[${new Date().toLocaleDateString()}] Requested api ${req.originalUrl}`);
-    console.log(req.body);
+    // console.log(req.body);
     next();
 }
 app.use(logrequest);
 app.use("/api/auth",authRoute);
 app.use("/api",projectRoutes);
 app.use("/api",taskRoutes);
+app.use("/api/users", userRoutes);
 app.get("/",(req,res)=>{
     res.send("server is running and db is connected!")
 });
+
 
 app.use(errorHandler);
 registerSocketHandlers(io);

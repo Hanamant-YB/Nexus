@@ -2,6 +2,8 @@ import {useState} from "react";
 import { useNavigate,Link } from "react-router-dom";
 import api from "../api/axios";
 import userAuthStore from "../store/authStore";
+import toast from "react-hot-toast";
+import PageWrapper from "../components/PageWrapper";
 
 const LoginPage = () => {
   const navigate = useNavigate();
@@ -29,15 +31,20 @@ const LoginPage = () => {
       login(token, user);
 
       // Redirect to dashboard
+      toast.success("Welcome back!");
       navigate("/dashboard");
     } catch (err) {
-      setError(err.response?.data?.message || "Login failed");
+      const msg = err.response?.data?.message || "Login failed";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
   };
 
   return (
+    <PageWrapper>
+      <div className="min-h-screen bg-gray-950 text-white flex flex-col">
     <div className="min-h-screen bg-gray-950 flex items-center justify-center px-4">
       <div className="w-full max-w-md">
         {/* Logo */}
@@ -99,6 +106,8 @@ const LoginPage = () => {
         </div>
       </div>
     </div>
+    </div>
+    </PageWrapper>
   );
 };
 
