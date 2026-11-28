@@ -11,7 +11,7 @@ const socket = io("http://localhost:3000",{
 const useTasks = (projectId) =>{
     const[tasks,setTasks] = useState([]);
     const[loading, setLoading] = useState(true);
-
+    // console.log(projectId);
     useEffect(()=>{
         if(!projectId){
             return;
@@ -86,9 +86,8 @@ const useTasks = (projectId) =>{
 
     const createTask = async (taskData) => {
     try {
-        const res = await api.post("/tasks", {
-        ...taskData,
-        projectId,
+        const res = await api.post(`/tasks/${projectId}`, {
+        ...taskData
         });
         // Socket event will add it to the board automatically
         // but we return it in case the caller needs it

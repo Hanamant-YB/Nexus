@@ -6,8 +6,8 @@ const {AppError} = require("../middlewares/errorHandler");
 //helper to get io instance
 const getIo = (req)=>req.app.get("io");
 //create the task
-const createTask = async(taskData,userId,req)=>{
-    const {title,description,priority,assignedTo,dueDate,projectId} = taskData;
+const createTask = async(projectId,taskData,userId,req)=>{
+    const {title,description,priority,assignedTo,dueDate} = taskData;
 
 //check the project is exists or not
 const project = await Project.findById(projectId);

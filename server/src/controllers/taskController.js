@@ -3,7 +3,7 @@ const{createTask,getTasks,getTaskById,updateTask,deleteTask,getMyTasks} = requir
 //post for task create
 const create = async(req,res,next)=>{
     try{
-        const task = await createTask(req.body,req.user.id,req);
+        const task = await createTask(req.params.id,req.body,req.user.id,req);
         res.status(201).json({
             success:true,
             data:task,
