@@ -14,7 +14,7 @@ const checkRole = (...allowedRoles) =>{
                 return next(new AppError("project not found",404));
             }
             
-            const member = await project.members.find(
+            const member = project.members.find(
                 (m)=> m.userId._id.toString() === req.user.id.toString()
             );
             if(!member){
