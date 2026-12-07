@@ -76,7 +76,7 @@ const useTasks = (projectId) =>{
 
     //create AI task
     const createAiTask = async(title,description,projectId)=>{
-        const res = await api.post("/tasks/create-intelligent",{
+        const res = await api.post(`/tasks/create-intelligent/${projectId}`,{
             title,
             description,
             projectId,

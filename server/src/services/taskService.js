@@ -98,8 +98,8 @@ const getTaskById = async(taskId,userId)=>{
 
 //update a task
 
-const updateTask = async(taskId,updates,userId,req)=>{
-  const task = await Task.findById(taskId);
+const updateTask = async(updates,req)=>{
+  const {task} = req;
   if(!task){
     throw new AppError("Task not found",404);
   }
@@ -127,14 +127,14 @@ const updateTask = async(taskId,updates,userId,req)=>{
 //delete a task
 
 const deleteTask = async(taskId,req) =>{
-    const task = await Task.findById(taskId);
+    const {task} = req;
     if(!task){
         throw new AppError("Task not found",404);
     }
     await task.deleteOne();
 //emit deletion -send taskId so frontend can remove it
     const io =getIo(req);
-    io.to(`project:${projectId}`).emit("task:deleted",{taskId})
+    io.to(`project:${req.taskProjectId}`).emit("task:deleted",{taskId})
     return {message:"Task deleted successfully"};
 };
 

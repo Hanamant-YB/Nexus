@@ -43,7 +43,7 @@ const getOneTaskById  =  async(req,res,next)=>{
 //patch task:id/updates/:userId
 const taskUpdate = async(req,res,next)=>{
     try{
-        const task = await updateTask(req.params.id,req.body,req.user.id,req);
+        const task = await updateTask(req.body,req);
         res.status(200).json({
             success:true,
             data:task,

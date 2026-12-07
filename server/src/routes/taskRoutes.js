@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const checkRole = require("../middlewares/checkRole");
+const resolveTaskProject = require("../middlewares/resolveTaskProject");
 const{create,getTasksAll,getOneTaskById,taskUpdate,taskDelete,getMyTasksAll} = require("../controllers/taskController");
 const {verifyToken} = require("../middlewares/verifyToken");
 const {createIntelligent} = require("../controllers/aiController");
@@ -9,7 +10,8 @@ const {createIntelligent} = require("../controllers/aiController");
 router.post(
     "/tasks/create-intelligent",
     verifyToken,
-    checkRole("owner","admin"),
+    // resolveTaskProject,
+    checkRole("owner","member"),
     createIntelligent
 );
 
@@ -30,6 +32,6 @@ router.get("/tasks/:id",verifyToken,getOneTaskById);
 router.patch("/tasks/:id",verifyToken,checkRole("owner","member"),taskUpdate);
 
 //delete the task - owner,admin
-router.delete("/tasks/:id",verifyToken,checkRole("owner"),taskDelete);
+router.delete("/tasks/:id",verifyToken,resolveTaskProject,checkRole("owner"),taskDelete);
 
 module.exports = router;
