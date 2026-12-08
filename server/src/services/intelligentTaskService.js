@@ -2,8 +2,8 @@ const Task = require("../models/Task");
 const Project = require("../models/Project");
 const {analyzeTask} = require("./aiService");
 const {AppError} = require("../middlewares/errorHandler");
-
-const createIntelligentTask = async(taskData,userId)=>{
+const getIo = (req)=>req.app.get("io");
+const createIntelligentTask = async(taskData,userId,req)=>{
     const{title,description,priority,assignedTo,
           dueDate,projectId} = taskData;
     
@@ -38,7 +38,7 @@ const createIntelligentTask = async(taskData,userId)=>{
             estimatedHours:aiResults.estimatedHours,
         });
 //emit to project room-all members see new AI task instantly
-        const io = (req)=>{req.app.get("io")};
+        const io = getIo(req);
         io.to(`project:${projectId}`).emit("task:created",task);
     return task;
 };

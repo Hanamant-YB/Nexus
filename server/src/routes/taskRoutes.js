@@ -8,7 +8,7 @@ const {createIntelligent} = require("../controllers/aiController");
 
 //AI endpoints - must be before/:id routes--
 router.post(
-    "/tasks/create-intelligent",
+    "/tasks/create-intelligent/:id",
     verifyToken,
     // resolveTaskProject,
     checkRole("owner","member"),
@@ -29,7 +29,7 @@ router.get("/tasks/my-tasks",verifyToken,getMyTasksAll);
 router.get("/tasks/:id",verifyToken,getOneTaskById);
 
 //patch the task from owner,admin
-router.patch("/tasks/:id",verifyToken,checkRole("owner","member"),taskUpdate);
+router.patch("/tasks/:id",verifyToken,resolveTaskProject,checkRole("owner","member"),taskUpdate);
 
 //delete the task - owner,admin
 router.delete("/tasks/:id",verifyToken,resolveTaskProject,checkRole("owner"),taskDelete);
