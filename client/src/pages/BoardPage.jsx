@@ -1,5 +1,7 @@
-import { useState,useEffect } from "react";
+
+import { useState, useEffect } from "react";
 import { useParams } from "react-router-dom";
+import { AnimatePresence } from "framer-motion";
 import {
   DndContext,
   closestCenter,
@@ -8,9 +10,19 @@ import {
   useSensors,
   DragOverlay,
 } from "@dnd-kit/core";
+import {
+  Plus,
+  Users,
+  Sparkles,
+  LayoutGrid,
+  ChevronRight,
+  X,
+} from "lucide-react";
+import toast from "react-hot-toast";
+
 import Sidebar from "../components/Sidebar";
 import KanbanCol from "../components/KanbanCol";
-import TaskCard from "../components/TaskCard";
+import { TaskCardContent } from "../components/TaskCard";
 import AiPanel from "../components/AiPanel";
 import useTasks from "../hooks/useTasks";
 import useProjects from "../hooks/useProjects";
@@ -23,19 +35,28 @@ const COLUMNS = ["todo", "in-progress", "review", "done"];
 
 const BoardPage = () => {
   const { projectId } = useParams();
-  const { projects }  = useProjects();
-  const { tasks, loading, updateTaskStatus, createAiTask, createTask, deleteTask, editTask,  } = useTasks(projectId);
+  const { projects } = useProjects();
+
+  const {
+    tasks,
+    loading,
+    updateTaskStatus,
+    createAiTask,
+    createTask,
+    deleteTask,
+    editTask,
+  } = useTasks(projectId);
+
   const [activeTask, setActiveTask] = useState(null);
-  const [showAi, setShowAi]         = useState(false);
+  const [showAi, setShowAi] = useState(false);
   const [showCreateTask, setShowCreateTask] = useState(false);
   const [selectedTask, setSelectedTask] = useState(null);
   const [showMembers, setShowMembers] = useState(false);
   const [currentProject, setCurrentProject] = useState(null);
 
-    // 3. Set currentProject when projects load — add this useEffect:
   useEffect(() => {
     const found = projects.find((p) => p._id === projectId);
-    if (found) setCurrentProject(found);
+    setCurrentProject(found || null);
   }, [projects, projectId]);
 
   const sensors = useSensors(
@@ -44,12 +65,19 @@ const BoardPage = () => {
     })
   );
 
-  // Find current project name
-  const project = projects.find((p) => p._id === projectId);
+  const project =
+    currentProject?._id === projectId
+      ? currentProject
+      : projects.find((p) => p._id === projectId);
 
-  // Group tasks by status
   const tasksByStatus = (status) =>
-    tasks.filter((t) => t.status === status);
+    tasks.filter((task) => task.status === status);
+
+  const completedTasks = tasksByStatus("done").length;
+
+  const progress = tasks.length
+    ? Math.round((completedTasks / tasks.length) * 100)
+    : 0;
 
   const handleDragStart = (event) => {
     const task = tasks.find((t) => t._id === event.active.id);
@@ -58,153 +86,242 @@ const BoardPage = () => {
 
   const handleDragEnd = async (event) => {
     const { active, over } = event;
+
     setActiveTask(null);
 
     if (!over) return;
 
-    const taskId   = active.id;
+    const taskId = active.id;
     const newStatus = over.id;
 
-    // Only update if dropped on a different column
-    if (COLUMNS.includes(newStatus)) {
-      const task = tasks.find((t) => t._id === taskId);
-      if (task && task.status !== newStatus) {
+    if (!COLUMNS.includes(newStatus)) return;
+
+    const task = tasks.find((t) => t._id === taskId);
+
+    if (task && task.status !== newStatus) {
+      try {
         await updateTaskStatus(taskId, newStatus);
+      } catch (err) {
+        toast.error(err.message || "Failed to move task");
       }
     }
   };
 
   return (
     <PageWrapper>
-    <div className="min-h-screen bg-gray-950 text-white flex flex-col">
-    <div className="flex min-h-screen bg-gray-950">
-      <Sidebar projects={projects} />
+      <div className="flex min-h-screen bg-background">
+        <Sidebar projects={projects} />
 
-      <main className="flex-1 flex flex-col min-w-0">
-        {/* Board header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-800">
-          <div>
-            <h1 className="text-white font-semibold">
-              {project?.name || "Board"}
-            </h1>
-            <p className="text-gray-500 text-xs mt-0.5">
-              {tasks.length} tasks
-            </p>
+        <main className="flex-1 flex flex-col min-w-0">
+          {/* Project header */}
+          <header className="px-6 lg:px-8 pt-7 pb-6 border-b border-border">
+            <div className="flex items-center gap-2 text-xs text-muted mb-5">
+              <span>Workspace</span>
+              <ChevronRight size={14} />
+              <span className="text-secondary">
+                {project?.name || "Project"}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-start justify-between gap-5">
+              <div className="min-w-0">
+                <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+                  {project?.name || "Board"}
+                </h1>
+
+                <p className="text-sm text-muted mt-2 max-w-xl">
+                  {project?.description ||
+                    "Manage, organize and track your project tasks."}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  onClick={() => setShowMembers(true)}
+                  disabled={!project}
+                  className="flex items-center gap-2 px-3.5 py-2.5
+                             border border-border rounded-lg text-sm
+                             text-secondary hover:bg-surface-hover
+                             hover:text-foreground transition
+                             disabled:opacity-50"
+                >
+                  <Users size={16} />
+                  Members
+                  <span className="text-xs text-muted">
+                    {project?.members?.length ?? 0}
+                  </span>
+                </button>
+
+                <button
+                  onClick={() => setShowCreateTask(true)}
+                  className="flex items-center gap-2 px-3.5 py-2.5
+                             bg-surface border border-border rounded-lg
+                             text-sm font-medium text-foreground
+                             hover:bg-surface-hover transition"
+                >
+                  <Plus size={17} />
+                  New task
+                </button>
+
+                <button
+                  onClick={() => setShowAi((prev) => !prev)}
+                  aria-expanded={showAi}
+                  className="flex items-center gap-2 px-3.5 py-2.5
+                             bg-primary hover:bg-primary-hover
+                             text-white text-sm font-medium rounded-lg
+                             transition"
+                >
+                  <Sparkles size={16} />
+                  {showAi ? "Hide AI" : "Decompose with AI"}
+                </button>
+              </div>
+            </div>
+          </header>
+
+          {/* Board toolbar */}
+          <div className="px-6 lg:px-8 py-4 border-b border-border">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-2 text-primary text-sm font-medium">
+                <LayoutGrid size={17} />
+                Board
+              </div>
+
+              <div className="flex items-center gap-3">
+                <span className="text-xs text-muted">
+                  {loading
+                    ? "Loading tasks..."
+                    : `${completedTasks} of ${tasks.length} completed`}
+                </span>
+
+                <div
+                  role="progressbar"
+                  aria-label="Project completion"
+                  aria-valuenow={progress}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  className="w-24 h-1.5 bg-surface-hover rounded-full overflow-hidden"
+                >
+                  <div
+                    style={{ width: `${progress}%` }}
+                    className="h-full bg-success rounded-full transition-all"
+                  />
+                </div>
+
+                <span className="text-xs font-medium text-secondary">
+                  {loading ? "—" : `${progress}%`}
+                </span>
+              </div>
+            </div>
           </div>
-          <button
-            onClick={() => setShowCreateTask(true)}
-            className="px-4 py-2 bg-gray-800 hover:bg-gray-700 border
-                      border-gray-700 text-white text-sm rounded-lg transition"
-          >
-            + New task
-          </button>
-          <button
-            onClick={() => setShowAi((v) => !v)}
-            className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm rounded-lg transition"
-          >
-            <div className="w-3 h-3 bg-white/40 rounded-full" />
-            {showAi ? "Hide AI" : "Decompose with AI"}
-          </button>
-        </div>
 
-        <div className="flex flex-1 gap-0 overflow-hidden">
-          {/* Kanban board */}
-          <div className="flex-1 overflow-x-auto px-6 py-6">
-            {loading ? (
-              <p className="text-gray-500 text-sm">Loading tasks...</p>
-            ) : (
-              <DndContext
-                sensors={sensors}
-                collisionDetection={closestCenter}
-                onDragStart={handleDragStart}
-                onDragEnd={handleDragEnd}
-              >
-                <div className="grid grid-cols-4 gap-4 min-w-max">
+          {/* Board workspace */}
+          <div className="flex flex-1 min-w-0 items-start">
+            <div className="flex-1 min-w-0 overflow-x-auto p-6 lg:p-8">
+              {loading ? (
+                <div className="flex gap-4 min-w-max">
                   {COLUMNS.map((col) => (
-                    <div key={col} className="w-64">
-                      <KanbanCol
-                        status={col}
-                        tasks={tasksByStatus(col)}
-                        onTaskClick={setSelectedTask} 
-                      />
+                    <div
+                      key={col}
+                      className="w-68 min-h-96 bg-sidebar border
+                                 border-border rounded-xl p-3
+                                 animate-pulse space-y-3"
+                    >
+                      <div className="h-5 w-24 bg-surface-hover rounded mb-5" />
+                      <div className="h-32 bg-surface rounded-lg" />
+                      <div className="h-32 bg-surface rounded-lg" />
                     </div>
                   ))}
                 </div>
+              ) : (
+                <DndContext
+                  sensors={sensors}
+                  collisionDetection={closestCenter}
+                  onDragStart={handleDragStart}
+                  onDragEnd={handleDragEnd}
+                  onDragCancel={() => setActiveTask(null)}
+                >
+                  <div className="flex gap-4 min-w-max">
+                    {COLUMNS.map((col) => (
+                      <div key={col} className="w-68 shrink-0">
+                        <KanbanCol
+                          status={col}
+                          tasks={tasksByStatus(col)}
+                          onTaskClick={setSelectedTask}
+                        />
+                      </div>
+                    ))}
+                  </div>
 
-                {/* Ghost card while dragging */}
-                <DragOverlay>
-                  {activeTask ? (
-                    <div className="rotate-2 opacity-90">
-                      <TaskCard task={activeTask} />
-                    </div>
-                  ) : null}
-                </DragOverlay>
-              </DndContext>
+                  <DragOverlay>
+                    {activeTask && (
+                      <div className="rotate-2 opacity-95 shadow-2xl">
+                        <TaskCardContent task={activeTask} />
+                      </div>
+                    )}
+                  </DragOverlay>
+                </DndContext>
+              )}
+            </div>
+
+            {/* AI panel */}
+            {showAi && (
+              <aside className="w-80 shrink-0 border-l border-border
+                                bg-sidebar p-5 min-h-96">
+                <div className="flex items-center justify-between mb-5">
+                  <span className="text-sm font-medium text-secondary">
+                    AI assistant
+                  </span>
+
+                  <button
+                    onClick={() => setShowAi(false)}
+                    aria-label="Close AI panel"
+                    className="p-1.5 rounded-lg text-muted
+                               hover:text-foreground hover:bg-surface-hover"
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+
+                <AiPanel
+                  projectId={projectId}
+                  createAiTask={createAiTask}
+                />
+              </aside>
             )}
           </div>
-          <div className="flex items-center gap-3">
+        </main>
 
-              {/* NEW — Members button */}
-              <button
-                onClick={() => setShowMembers(true)}
-                className="px-4 py-2 bg-gray-800 hover:bg-gray-700 border
-                          border-gray-700 text-white text-sm rounded-lg
-                          transition flex items-center gap-2"
-              >
-                <span className="text-gray-400">👥</span>
-                Members
-                {currentProject?.members?.length > 0 && (
-                  <span className="bg-gray-700 text-gray-300 text-xs
-                                  px-1.5 rounded-full">
-                    {currentProject.members.length}
-                  </span>
-                )}
-              </button>
-
-              {/* existing + New task button — unchanged */}
-              {/* existing Decompose with AI button — unchanged */}
-           </div>
-
-          {/* AI panel — slides in from right */}
-          {showAi && (
-            <div className="w-80 border-l border-gray-800 px-5 py-6 overflow-y-auto">
-              <AiPanel
+        <AnimatePresence>
+            {showCreateTask && (
+              <CreateTaskModal
+                key="create-task"
                 projectId={projectId}
-                createAiTask={createAiTask}
+                createTask={createTask}
+                onClose={() => setShowCreateTask(false)}
               />
-            </div>
-          )}
-        </div>
-      </main>
-      {showCreateTask && (
-        <CreateTaskModal
-          projectId={projectId}
-          createTask={createTask}
-          onClose={() => setShowCreateTask(false)}
-        />
-      )}
+            )}
 
-      {selectedTask && (
-        <TaskDetailModal
-          task={selectedTask}
-          projectId={projectId}
-          editTask={editTask}
-          onDelete={deleteTask}
-          onClose={() => setSelectedTask(null)}
-        />
-      )}
+            {selectedTask && (
+              <TaskDetailModal
+                key={selectedTask._id}
+                task={selectedTask}
+                projectId={projectId}
+                editTask={editTask}
+                onDelete={deleteTask}
+                onClose={() => setSelectedTask(null)}
+              />
+            )}
 
-     
-        {showMembers && currentProject && (
-          <MembersModal
-            project={currentProject}
-            onClose={() => setShowMembers(false)}
-            onProjectUpdate={(updated) => setCurrentProject(updated)}
-          />
-        )}
-    </div>
-
-    </div>
+            {showMembers && project && (
+              <MembersModal
+                key={`members-${projectId}`}
+                project={project}
+                onClose={() => setShowMembers(false)}
+                onProjectUpdate={(updated) => setCurrentProject(updated)}
+              />
+            )}
+        </AnimatePresence>
+      </div>
     </PageWrapper>
   );
 };

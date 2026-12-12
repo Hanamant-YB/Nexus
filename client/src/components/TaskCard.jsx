@@ -1,76 +1,79 @@
-import { useSortable } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
-import { motion } from "framer-motion";
+
+import { useDraggable } from "@dnd-kit/core";
+import {
+  GripVertical,
+  Sparkles,
+  CalendarDays,
+  ListChecks,
+} from "lucide-react";
 
 const PRIORITY_STYLES = {
-  low:      "bg-gray-800 text-gray-400",
-  medium:   "bg-blue-950 text-blue-400",
-  high:     "bg-amber-950 text-amber-400",
-  critical: "bg-red-950 text-red-400",
+  low: "bg-success/10 text-success",
+  medium: "bg-info/10 text-info",
+  high: "bg-warning/10 text-warning",
+  critical: "bg-danger/10 text-danger",
 };
 
-// onClick is new — passed from BoardPage
-const TaskCard = ({ task, onClick }) => {
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id: task._id });
+export const TaskCardContent = ({
+  task,
+  onClick,
+  dragHandle,
+}) => {
+  const priority = task.priority || "medium";
 
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-    opacity: isDragging ? 0.4 : 1,
-  };
-    return (
-    <motion.div
-      ref={setNodeRef}
-      style={style}
-      layout
-      initial={{ opacity: 0, scale: 0.96 }}
-      animate={{ opacity: isDragging ? 0.4 : 1, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.96 }}
-      transition={{ duration: 0.15 }}
-      className="bg-gray-900 border border-gray-800 hover:border-gray-700
-                 rounded-xl overflow-hidden group"
-    >
-      {/* Drag handle bar — ONLY this part drags */}
-      <div
-        {...attributes}
-        {...listeners}
-        className="h-1.5 bg-gray-800 group-hover:bg-gray-700
-                   cursor-grab active:cursor-grabbing transition"
-      />
- {/* Clickable content area — opens detail modal */}
-      <div
+  return (
+    <article className="bg-surface border border-border
+                        hover:border-muted/50 rounded-xl
+                        transition-colors overflow-hidden group">
+      {/* Card header */}
+      <div className="flex items-center justify-between gap-2 px-3 pt-3">
+        <span
+          className={`text-xs font-medium capitalize px-2 py-1
+                      rounded-md ${
+                        PRIORITY_STYLES[priority] ||
+                        PRIORITY_STYLES.medium
+                      }`}
+        >
+          {priority}
+        </span>
+
+        {dragHandle}
+      </div>
+
+      {/* Clickable content */}
+      <button
+        type="button"
         onClick={onClick}
-        className="p-4 cursor-pointer"
+        disabled={!onClick}
+        className="block w-full text-left p-3
+                   disabled:cursor-default"
       >
-        {/* AI badge */}
+        <h3 className="text-sm font-medium text-foreground
+                       leading-relaxed break-words">
+          {task.title}
+        </h3>
+
+        {task.description && (
+          <p className="text-xs text-muted mt-2 line-clamp-2">
+            {task.description}
+          </p>
+        )}
+
         {task.isAiGenerated && (
-          <div className="text-xs bg-indigo-950 text-indigo-400
-                          border border-indigo-900 px-2 py-0.5
-                          rounded-full inline-block mb-2">
+          <div className="flex items-center gap-1.5
+                          text-xs text-primary mt-3">
+            <Sparkles size={13} />
             AI generated
           </div>
         )}
 
-        {/* Title */}
-        <p className="text-white text-sm font-medium mb-3 leading-snug">
-          {task.title}
-        </p>
-
-        {/* AI Tags */}
         {task.aiTags?.length > 0 && (
-          <div className="flex flex-wrap gap-1 mb-3">
-            {task.aiTags.map((tag) => (
+          <div className="flex flex-wrap gap-1.5 mt-3">
+            {task.aiTags.map((tag, index) => (
               <span
-                key={tag}
-                className="text-xs bg-gray-800 text-gray-400
-                           px-2 py-0.5 rounded-full"
+                key={`${tag}-${index}`}
+                className="text-xs bg-surface-hover text-secondary
+                           rounded-md px-2 py-1"
               >
                 {tag}
               </span>
@@ -78,29 +81,69 @@ const TaskCard = ({ task, onClick }) => {
           </div>
         )}
 
-     {/* Footer */}
-        <div className="flex items-center justify-between mt-2">
-          <span className={`text-xs px-2 py-0.5 rounded-full
-            ${PRIORITY_STYLES[task.priority]}`}>
-            {task.priority}
-          </span>
-          {task.dueDate && (
-            <span className="text-xs text-gray-600">
-              {new Date(task.dueDate).toLocaleDateString("en-GB",{
-                day:"numeric", month:"short"
-              })}
-            </span>
-          )}
-        </div>
+        {/* Footer */}
+        {(task.dueDate || task.subTasks?.length > 0) && (
+          <div className="flex flex-wrap items-center justify-between
+                          gap-2 border-t border-border pt-3 mt-3">
+            {task.dueDate && (
+              <span className="flex items-center gap-1.5 text-xs text-muted">
+                <CalendarDays size={13} />
 
-        {/* Subtasks count */}
-        {task.subTasks?.length > 0 && (
-          <p className="text-xs text-gray-600 mt-2">
-            {task.subTasks.length} sub-tasks
-          </p>
+                {new Date(task.dueDate).toLocaleDateString("en-GB", {
+                  day: "numeric",
+                  month: "short",
+                })}
+              </span>
+            )}
+
+            {task.subTasks?.length > 0 && (
+              <span className="flex items-center gap-1.5 text-xs text-muted">
+                <ListChecks size={14} />
+                {task.subTasks.length} subtasks
+              </span>
+            )}
+          </div>
         )}
-      </div>
-    </motion.div>
+      </button>
+    </article>
+  );
+};
+
+const TaskCard = ({ task, onClick }) => {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    isDragging,
+  } = useDraggable({
+    id: task._id,
+  });
+
+  return (
+    <div
+      ref={setNodeRef}
+      className={isDragging ? "opacity-30" : "opacity-100"}
+    >
+      <TaskCardContent
+        task={task}
+        onClick={onClick}
+        dragHandle={
+          <button
+            ref={setActivatorNodeRef}
+            type="button"
+            {...attributes}
+            {...listeners}
+            aria-label={`Drag ${task.title}`}
+            className="p-1 rounded-md text-muted touch-none
+                       hover:text-foreground hover:bg-surface-hover
+                       cursor-grab active:cursor-grabbing"
+          >
+            <GripVertical size={18} />
+          </button>
+        }
+      />
+    </div>
   );
 };
 

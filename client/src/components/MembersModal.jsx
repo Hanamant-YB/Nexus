@@ -1,68 +1,109 @@
-import { useState, useEffect, useRef } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+
+import { useState, useEffect } from "react";
+import {
+  Users,
+  Search,
+  UserPlus,
+  UserMinus,
+  Loader2,
+  X,
+  AlertCircle,
+} from "lucide-react";
 import toast from "react-hot-toast";
+
 import api from "../api/axios";
 import useAuthStore from "../store/authStore";
 
-const ROLES = ["member"];
+import ModalShell, {
+  fieldClass,
+  primaryButton,
+  secondaryButton,
+} from "./ModalShell";
 
 const ROLE_BADGE = {
-  owner:  "bg-indigo-950 text-indigo-400 border border-indigo-900",
-  admin:  "bg-amber-950  text-amber-400  border border-amber-900",
-  member: "bg-gray-800   text-gray-400   border border-gray-700",
+  owner: "bg-primary/10 text-primary",
+  admin: "bg-warning/10 text-warning",
+  member: "bg-surface-hover text-secondary",
 };
 
-// Keep a single member shape in the modal, regardless of API response.
 const normalizeMembers = (items = []) =>
   items.map((member) => ({
-    id: String(member.userId?._id ?? member.id ?? member.userId ?? ""),
+    id: String(
+      member.userId?._id ??
+      member.id ??
+      member.userId ??
+      ""
+    ),
     name: member.userId?.name ?? member.name ?? "",
     email: member.userId?.email ?? member.email ?? "",
     role: member.role,
   }));
 
-// Single member row in the list
-const MemberRow = ({ member, isOwner, currentUserId, onRemove, removing }) => {
-  const isCurrentUser = String(member.id) === String(currentUserId);
-  const memberRole    = member.role;
-          
-  return (
-    <div className="flex items-center gap-3 py-3 border-b border-gray-800 last:border-0">
-      {/* Avatar */}
-      <div className="w-8 h-8 rounded-full bg-indigo-950 border border-indigo-900
-                      flex items-center justify-center flex-shrink-0">
-        <span className="text-indigo-400 text-xs font-medium">
-          {member.name?.charAt(0).toUpperCase()}
-        </span>
-      </div>
+const Avatar = ({ name }) => (
+  <div className="w-9 h-9 shrink-0 rounded-full bg-primary/10
+                  flex items-center justify-center">
+    <span className="text-sm font-medium text-primary">
+      {name?.charAt(0).toUpperCase() || "U"}
+    </span>
+  </div>
+);
 
-      {/* Name + email */}
+const MemberRow = ({
+  member,
+  isOwner,
+  currentUserId,
+  onRemove,
+  removing,
+  busy,
+}) => {
+  const isCurrentUser =
+    String(member.id) === String(currentUserId);
+
+  return (
+    <div className="flex items-center gap-3 py-3
+                    border-b border-border last:border-0">
+      <Avatar name={member.name} />
+
       <div className="flex-1 min-w-0">
-        <p className="text-white text-sm font-medium truncate">
-          {member.name}
+        <p className="text-sm font-medium text-foreground truncate">
+          {member.name || "Unknown user"}
+
           {isCurrentUser && (
-            <span className="text-gray-600 text-xs ml-1">(you)</span>
+            <span className="text-xs text-muted ml-1">
+              (you)
+            </span>
           )}
         </p>
-        <p className="text-gray-600 text-xs truncate">
+
+        <p className="text-xs text-muted truncate">
           {member.email}
         </p>
       </div>
 
-      {/* Role badge */}
-      <span className={`text-xs px-2 py-0.5 rounded-full ${ROLE_BADGE[memberRole]}`}>
-        {memberRole}
+      <span
+        className={`text-xs capitalize px-2 py-1 rounded-md ${
+          ROLE_BADGE[member.role] || ROLE_BADGE.member
+        }`}
+      >
+        {member.role}
       </span>
 
-      {/* Remove button — only owner can remove, can't remove owner */}
-      {isOwner && memberRole !== "owner" && (
+      {isOwner && member.role !== "owner" && !isCurrentUser && (
         <button
+          type="button"
           onClick={() => onRemove(member.id)}
-          disabled={removing === member.id}
-          className="text-gray-600 hover:text-red-400 text-xs px-2 py-1
-                     rounded transition disabled:opacity-40"
+          disabled={busy}
+          aria-label={`Remove ${member.name}`}
+          title={`Remove ${member.name}`}
+          className="p-2 text-muted hover:text-danger
+                     hover:bg-danger/10 rounded-lg
+                     transition disabled:opacity-50"
         >
-          {removing === member.id ? "..." : "Remove"}
+          {removing === member.id ? (
+            <Loader2 size={16} className="animate-spin" />
+          ) : (
+            <UserMinus size={16} />
+          )}
         </button>
       )}
     </div>
@@ -72,44 +113,53 @@ const MemberRow = ({ member, isOwner, currentUserId, onRemove, removing }) => {
 const MembersModal = ({ project, onClose, onProjectUpdate }) => {
   const { user } = useAuthStore();
 
-  // Current members (keep in local state so we can update live)
   const [members, setMembers] = useState(
     normalizeMembers(project.members || [])
   );
+
   const [loadingMembers, setLoadingMembers] = useState(true);
   const [membersError, setMembersError] = useState("");
 
-  // Search state
-  const [searchEmail,   setSearchEmail]   = useState("");
+  const [searchEmail, setSearchEmail] = useState("");
   const [searchResults, setSearchResults] = useState([]);
-  const [searching,     setSearching]     = useState(false);
-  const [selectedUser,  setSelectedUser]  = useState(null);
-  const [selectedRole,  setSelectedRole]  = useState("member");
+  const [searching, setSearching] = useState(false);
+  const [searchCompleted, setSearchCompleted] = useState(false);
+  const [searchError, setSearchError] = useState("");
+  const [selectedUser, setSelectedUser] = useState(null);
 
-  // Add/remove loading state
-  const [adding,   setAdding]   = useState(false);
-  const [removing, setRemoving] = useState(null); // stores userId being removed
+  const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState(null);
+  const [confirmRemove, setConfirmRemove] = useState(null);
 
-  const searchRef   = useRef(null);
-  const debounceRef = useRef(null);
+  const ownerId = project.ownerId?._id ?? project.ownerId;
 
-  const isOwner = project.ownerId?.toString() === user?.id?.toString()
-               || project.ownerId === user?.id;
+  const isOwner =
+    Boolean(ownerId && user?.id) &&
+    String(ownerId) === String(user.id);
 
-  // The project list only contains member IDs; fetch full user details.
+  const busy = adding || removing !== null;
+
+  // Fetch full member information.
   useEffect(() => {
     let active = true;
 
     const fetchMembers = async () => {
       setLoadingMembers(true);
       setMembersError("");
+
       try {
-        const res = await api.get(`/projects/${project._id}/members`);
-        if (active) setMembers(normalizeMembers(res.data.data));
+        const res = await api.get(
+          `/projects/${project._id}/members`
+        );
+
+        if (active) {
+          setMembers(normalizeMembers(res.data.data));
+        }
       } catch (err) {
         if (active) {
           setMembersError(
-            err.response?.data?.message || "Unable to load team members"
+            err.response?.data?.message ||
+            "Unable to load team members"
           );
         }
       } finally {
@@ -118,35 +168,79 @@ const MembersModal = ({ project, onClose, onProjectUpdate }) => {
     };
 
     fetchMembers();
-    return () => { active = false; };
+
+    return () => {
+      active = false;
+    };
   }, [project._id]);
 
-  // Debounced search — waits 400ms after user stops typing
+  // Debounced user search.
   useEffect(() => {
-    if (searchEmail.length < 3) {
-      setSearchResults([]);
+    const query = searchEmail.trim();
+
+    setSearchResults([]);
+    setSearchCompleted(false);
+    setSearchError("");
+    setSearching(false);
+
+    if (
+      !isOwner ||
+      selectedUser ||
+      query.length < 3 ||
+      loadingMembers ||
+      membersError ||
+      busy
+    ) {
       return;
     }
-    clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(async () => {
+
+    let active = true;
+
+    const timer = setTimeout(async () => {
       setSearching(true);
+
       try {
         const res = await api.get(
-          `/users/search?email=${encodeURIComponent(searchEmail)}`
+          `/users/search?email=${encodeURIComponent(query)}`
         );
-        // Filter out people already in the project
-        const memberIds = members.map((m) => m.id);
+
+        if (!active) return;
+
+        const memberIds = new Set(
+          members.map((member) => String(member.id))
+        );
+
         setSearchResults(
-          res.data.data.filter((u) => !memberIds.includes(String(u._id)))
+          res.data.data.filter(
+            (u) => !memberIds.has(String(u._id))
+          )
         );
-      } catch {
-        setSearchResults([]);
+
+        setSearchCompleted(true);
+      } catch (err) {
+        if (active) {
+          setSearchError(
+            err.response?.data?.message || "Search failed"
+          );
+        }
       } finally {
-        setSearching(false);
+        if (active) setSearching(false);
       }
     }, 400);
-    return () => clearTimeout(debounceRef.current);
-  }, [searchEmail, members]);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [
+    searchEmail,
+    selectedUser,
+    members,
+    isOwner,
+    loadingMembers,
+    membersError,
+    busy,
+  ]);
 
   const handleSelectUser = (u) => {
     setSelectedUser(u);
@@ -155,257 +249,317 @@ const MembersModal = ({ project, onClose, onProjectUpdate }) => {
   };
 
   const handleAdd = async () => {
-    if (!selectedUser) return;
+    if (!selectedUser || !isOwner || busy) return;
+
     setAdding(true);
+
     try {
-      const res = await api.post(`/projects/${project._id}/members`, {
-        userId: selectedUser._id,
-        role:   selectedRole,
-      });
-      // Update local member list from server response
-      setMembers(normalizeMembers(res.data.data.members));
-      if (onProjectUpdate) onProjectUpdate(res.data.data);
-      toast.success(`${selectedUser.name} added as ${selectedRole}`);
+      const res = await api.post(
+        `/projects/${project._id}/members`,
+        {
+          userId: selectedUser._id,
+          role: "member",
+        }
+      );
+
+      const updated = res.data.data;
+
+      setMembers(normalizeMembers(updated.members));
+      onProjectUpdate?.(updated);
+
+      toast.success(`${selectedUser.name} added to project`);
+
       setSelectedUser(null);
       setSearchEmail("");
-      setSelectedRole("member");
+      setSearchResults([]);
     } catch (err) {
-      toast.error(err.response?.data?.message || "Failed to add member");
+      toast.error(
+        err.response?.data?.message || "Failed to add member"
+      );
     } finally {
       setAdding(false);
     }
   };
 
   const handleRemove = async (targetUserId) => {
+    if (!isOwner || busy) return;
+
+    const target = members.find(
+      (member) => member.id === targetUserId
+    );
+
+    if (!target || target.role === "owner") return;
+
     setRemoving(targetUserId);
+
     try {
       const res = await api.delete(
         `/projects/${project._id}/members/${targetUserId}`
       );
-      setMembers(normalizeMembers(res.data.data.members));
-      if (onProjectUpdate) onProjectUpdate(res.data.data);
-      toast.success("Member removed");
+
+      const updated = res.data.data;
+
+      setMembers(normalizeMembers(updated.members));
+      onProjectUpdate?.(updated);
+
+      toast.success("Member removed successfully");
+      setConfirmRemove(null);
     } catch (err) {
-      toast.error(err.response?.data?.message || "Failed to remove member");
+      toast.error(
+        err.response?.data?.message || "Failed to remove member"
+      );
     } finally {
       setRemoving(null);
     }
   };
 
-  const handleBackdrop = (e) => {
-    if (e.target === e.currentTarget) onClose();
-  };
-
   return (
-    <AnimatePresence>
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        onClick={handleBackdrop}
-        className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50
-                   flex items-center justify-center px-4"
-      >
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95, y: 10 }}
-          animate={{ opacity: 1, scale: 1,    y: 0  }}
-          exit={{    opacity: 0, scale: 0.95, y: 10 }}
-          transition={{ duration: 0.15 }}
-          onClick={(e) => e.stopPropagation()}
-          className="bg-gray-900 border border-gray-800 rounded-2xl
-                     w-full max-w-lg shadow-2xl max-h-[90vh] flex flex-col"
+    <ModalShell
+      title="Team members"
+      subtitle={`${members.length} ${
+        members.length === 1 ? "member" : "members"
+      } · ${project.name}`}
+      icon={Users}
+      onClose={onClose}
+      busy={busy}
+      footer={
+        <button
+          type="button"
+          onClick={onClose}
+          disabled={busy}
+          className={secondaryButton}
         >
-          {/* Header */}
-          <div className="flex items-center justify-between
-                          px-6 py-5 border-b border-gray-800 flex-shrink-0">
+          Done
+        </button>
+      }
+    >
+      <div className="space-y-6">
+        {/* Add member */}
+        {isOwner && (
+          <section className="space-y-3">
             <div>
-              <h2 className="text-white font-semibold">Team members</h2>
-              <p className="text-gray-500 text-xs mt-0.5">
-                {members.length} member{members.length !== 1 ? "s" : ""} · {project.name}
+              <h3 className="text-sm font-semibold text-foreground">
+                Add a team member
+              </h3>
+
+              <p className="text-xs text-muted mt-1">
+                Search for a registered user by email.
               </p>
             </div>
-            <button
-              onClick={onClose}
-              className="text-gray-500 hover:text-white w-7 h-7 flex
-                         items-center justify-center rounded-lg
-                         hover:bg-gray-800 text-xl transition"
-            >
-              ×
-            </button>
-          </div>
 
-          <div className="overflow-y-auto flex-1 px-6 py-5 flex flex-col gap-6">
+            <div className="relative">
+              <Search
+                size={17}
+                className="absolute left-3 top-1/2
+                           -translate-y-1/2 text-muted"
+              />
 
-            {/* Add member section — only shown to owner/admin */}
-            {isOwner && (
-              <div>
-                <label className="text-gray-500 text-xs uppercase
-                                  tracking-wide mb-2 block">
-                  Add member
-                </label>
+              <input
+                type="text"
+                aria-label="Search users by email"
+                value={searchEmail}
+                onChange={(e) => {
+                  setSearchEmail(e.target.value);
+                  setSelectedUser(null);
+                  setSearchResults([]);
+                  setSearchCompleted(false);
+                  setSearchError("");
+                }}
+                disabled={busy || loadingMembers || !!membersError}
+                placeholder="Search by email address..."
+                className={`${fieldClass} pl-10`}
+              />
+            </div>
 
-                {/* Search input */}
-                <div className="relative" ref={searchRef}>
-                  <input
-                    value={searchEmail}
-                    onChange={(e) => {
-                      setSearchEmail(e.target.value);
-                      setSelectedUser(null);
-                    }}
-                    placeholder="Search by email address..."
-                    className="w-full bg-gray-800 border border-gray-700
-                               text-white rounded-lg px-4 py-2.5 text-sm
-                               focus:outline-none focus:border-indigo-500
-                               placeholder-gray-600"
-                  />
-
-                  {/* Search results dropdown */}
-                  <AnimatePresence>
-                    {(searchResults.length > 0 || searching) && (
-                      <motion.div
-                        initial={{ opacity:0, y:-4 }}
-                        animate={{ opacity:1, y:0 }}
-                        exit={{    opacity:0, y:-4 }}
-                        transition={{ duration:0.1 }}
-                        className="absolute top-full left-0 right-0 mt-1
-                                   bg-gray-800 border border-gray-700
-                                   rounded-xl shadow-xl z-10 overflow-hidden"
-                      >
-                        {searching && (
-                          <p className="px-4 py-3 text-xs text-gray-500">
-                            Searching...
-                          </p>
-                        )}
-                        {searchResults.map((u) => (
-                          <button
-                            key={u._id}
-                            onClick={() => handleSelectUser(u)}
-                            className="w-full text-left px-4 py-3
-                                       hover:bg-gray-700 transition
-                                       flex items-center gap-3"
-                          >
-                            <div className="w-7 h-7 rounded-full
-                                            bg-indigo-950 border border-indigo-900
-                                            flex items-center justify-center
-                                            flex-shrink-0">
-                              <span className="text-indigo-400 text-xs font-medium">
-                                {u.name?.charAt(0).toUpperCase()}
-                              </span>
-                            </div>
-                            <div>
-                              <p className="text-white text-sm">{u.name}</p>
-                              <p className="text-gray-500 text-xs">{u.email}</p>
-                            </div>
-                          </button>
-                        ))}
-                        {!searching && searchResults.length === 0 &&
-                         searchEmail.length >= 3 && (
-                          <p className="px-4 py-3 text-xs text-gray-500">
-                            No users found with that email
-                          </p>
-                        )}
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
-
-                {/* Role selector + Add button — shown after user selected */}
-                <AnimatePresence>
-                  {selectedUser && (
-                    <motion.div
-                      initial={{ opacity:0, height:0 }}
-                      animate={{ opacity:1, height:"auto" }}
-                      exit={{    opacity:0, height:0 }}
-                      className="mt-3 flex items-center gap-3"
+            {/* Search results */}
+            {!selectedUser && searchEmail.trim().length >= 3 && (
+              <div className="bg-background border border-border
+                              rounded-lg max-h-52 overflow-y-auto">
+                {searching ? (
+                  <div className="flex items-center gap-2 p-3
+                                  text-xs text-muted">
+                    <Loader2 size={15} className="animate-spin" />
+                    Searching...
+                  </div>
+                ) : searchError ? (
+                  <p className="text-xs text-danger p-3">
+                    {searchError}
+                  </p>
+                ) : searchCompleted && searchResults.length === 0 ? (
+                  <p className="text-xs text-muted p-3">
+                    No matching users available to add.
+                  </p>
+                ) : searchResults.length > 0 ? (
+                  searchResults.map((u) => (
+                    <button
+                      type="button"
+                      key={u._id}
+                      onClick={() => handleSelectUser(u)}
+                      disabled={busy}
+                      className="w-full flex items-center gap-3 p-3
+                                 text-left hover:bg-surface-hover
+                                 border-b border-border last:border-0"
                     >
-                      {/* Selected user chip */}
-                      <div className="flex items-center gap-2 bg-indigo-950
-                                      border border-indigo-900 rounded-lg
-                                      px-3 py-2 flex-1 min-w-0">
-                        <div className="w-5 h-5 rounded-full bg-indigo-800
-                                        flex items-center justify-center flex-shrink-0">
-                          <span className="text-indigo-200 text-xs">
-                            {selectedUser.name?.charAt(0).toUpperCase()}
-                          </span>
-                        </div>
-                        <p className="text-indigo-200 text-xs truncate">
-                          {selectedUser.name}
+                      <Avatar name={u.name} />
+
+                      <div className="min-w-0">
+                        <p className="text-sm text-foreground truncate">
+                          {u.name}
                         </p>
-                        <button
-                          onClick={() => {
-                            setSelectedUser(null);
-                            setSearchEmail("");
-                          }}
-                          className="ml-auto text-indigo-500
-                                     hover:text-indigo-300 text-sm"
-                        >
-                          ×
-                        </button>
+
+                        <p className="text-xs text-muted truncate">
+                          {u.email}
+                        </p>
                       </div>
-
-                      {/* Role select */}
-                      <select
-                        value={selectedRole}
-                        onChange={(e) => setSelectedRole(e.target.value)}
-                        className="bg-gray-800 border border-gray-700 text-white
-                                   rounded-lg px-3 py-2 text-sm focus:outline-none
-                                   focus:border-indigo-500"
-                      >
-                        {ROLES.map((r) => (
-                          <option key={r} value={r}>
-                            {r.charAt(0).toUpperCase() + r.slice(1)}
-                          </option>
-                        ))}
-                      </select>
-
-                      {/* Add button */}
-                      <button
-                        onClick={handleAdd}
-                        disabled={adding}
-                        className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500
-                                   text-white text-sm rounded-lg
-                                   disabled:opacity-40 transition flex-shrink-0"
-                      >
-                        {adding ? "Adding..." : "Add"}
-                      </button>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
+                    </button>
+                  ))
+                ) : (
+                  <p className="text-xs text-muted p-3">
+                    Waiting to search...
+                  </p>
+                )}
               </div>
             )}
 
-            {/* Current members list */}
-            <div>
-              <label className="text-gray-500 text-xs uppercase
-                                tracking-wide mb-2 block">
-                Current members
-              </label>
-              <div className="bg-gray-800/50 rounded-xl px-4">
-                {loadingMembers ? (
-                  <p className="text-gray-400 text-sm py-4">Loading members...</p>
-                ) : membersError ? (
-                  <p className="text-red-400 text-sm py-4">{membersError}</p>
-                ) : members.length === 0 ? (
-                  <p className="text-gray-400 text-sm py-4">No members found.</p>
-                ) : (
-                  members.map((m) => (
-                    <MemberRow
-                      key={m.id}
-                      member={m}
-                      isOwner={isOwner}
-                      currentUserId={user?.id}
-                      onRemove={handleRemove}
-                      removing={removing}
-                    />
-                  ))
-                )}
-              </div>
-            </div>
+            {/* Selected user */}
+            {selectedUser && (
+              <div className="bg-primary/5 border border-primary/20
+                              rounded-xl p-3 space-y-3">
+                <div className="flex items-center gap-3">
+                  <Avatar name={selectedUser.name} />
 
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-foreground truncate">
+                      {selectedUser.name}
+                    </p>
+
+                    <p className="text-xs text-muted truncate">
+                      {selectedUser.email}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    aria-label="Clear selected user"
+                    disabled={busy}
+                    onClick={() => {
+                      setSelectedUser(null);
+                      setSearchEmail("");
+                    }}
+                    className="p-1 text-muted hover:text-foreground"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-xs text-secondary">
+                    Role: Member
+                  </span>
+
+                  <button
+                    type="button"
+                    onClick={handleAdd}
+                    disabled={busy}
+                    className={primaryButton}
+                  >
+                    {adding ? (
+                      <Loader2 size={16} className="animate-spin" />
+                    ) : (
+                      <UserPlus size={16} />
+                    )}
+
+                    {adding ? "Adding..." : "Add member"}
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* Current members */}
+        <section>
+          <h3 className="text-sm font-semibold text-foreground mb-3">
+            Current members
+          </h3>
+
+          <div className="bg-background border border-border
+                          rounded-xl px-4">
+            {loadingMembers ? (
+              <div className="flex items-center gap-2 py-5
+                              text-sm text-muted">
+                <Loader2 size={16} className="animate-spin" />
+                Loading members...
+              </div>
+            ) : membersError ? (
+              <div className="flex items-center gap-2 py-4
+                              text-sm text-danger">
+                <AlertCircle size={16} />
+                {membersError}
+              </div>
+            ) : members.length === 0 ? (
+              <p className="text-sm text-muted py-5">
+                No members found.
+              </p>
+            ) : (
+              members.map((member) => (
+                <MemberRow
+                  key={member.id}
+                  member={member}
+                  isOwner={isOwner}
+                  currentUserId={user?.id}
+                  onRemove={setConfirmRemove}
+                  removing={removing}
+                  busy={busy}
+                />
+              ))
+            )}
           </div>
-        </motion.div>
-      </motion.div>
-    </AnimatePresence>
+        </section>
+
+        {/* Remove confirmation */}
+        {confirmRemove && (
+          <section className="bg-danger/5 border border-danger/20
+                              rounded-xl p-4 space-y-3">
+            <h3 className="text-sm font-medium text-danger">
+              Remove team member?
+            </h3>
+
+            <p className="text-xs text-secondary">
+              {members.find((m) => m.id === confirmRemove)?.name ||
+                "This user"}{" "}
+              will lose access to this project.
+            </p>
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setConfirmRemove(null)}
+                className={secondaryButton}
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => handleRemove(confirmRemove)}
+                className="flex items-center gap-2 px-4 py-2
+                           rounded-lg bg-red-600 hover:bg-red-700
+                           text-sm text-white disabled:opacity-50"
+              >
+                {removing && (
+                  <Loader2 size={15} className="animate-spin" />
+                )}
+
+                {removing ? "Removing..." : "Remove member"}
+              </button>
+            </div>
+          </section>
+        )}
+      </div>
+    </ModalShell>
   );
 };
 
