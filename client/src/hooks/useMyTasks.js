@@ -1,79 +1,121 @@
 import { useState, useEffect, useMemo } from "react";
 import api from "../api/axios";
+import { isOverdue, isDueSoon } from "../utils/taskDates";
 
 const useMyTasks = () => {
-  const [tasks,   setTasks]   = useState([]);
+  const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error,   setError]   = useState("");
+  const [error, setError] = useState("");
 
-  // Filter state
-  const [statusFilter,   setStatusFilter]   = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
   const [priorityFilter, setPriorityFilter] = useState("all");
-  const [projectFilter,  setProjectFilter]  = useState("all");
+  const [projectFilter, setProjectFilter] = useState("all");
 
   useEffect(() => {
-    const fetch = async () => {
+    let active = true;
+
+    const fetchTasks = async () => {
       try {
         const res = await api.get("/tasks/my-tasks");
-        setTasks(res.data.data);
+
+        if (active) setTasks(res.data.data);
       } catch {
-        setError("Failed to load your tasks");
+        if (active) setError("Failed to load your tasks");
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
-    fetch();
+
+    fetchTasks();
+
+    return () => {
+      active = false;
+    };
   }, []);
 
-  // Derive unique projects from tasks (for the project filter dropdown)
   const projects = useMemo(() => {
     const seen = new Map();
-    tasks.forEach((t) => {
-      if (t.projectId && !seen.has(t.projectId._id)) {
-        seen.set(t.projectId._id, t.projectId);
+
+    tasks.forEach((task) => {
+      if (
+        task.projectId?._id &&
+        !seen.has(task.projectId._id)
+      ) {
+        seen.set(task.projectId._id, task.projectId);
       }
     });
+
     return Array.from(seen.values());
   }, [tasks]);
 
-  // Apply all active filters
   const filtered = useMemo(() => {
-    return tasks.filter((t) => {
-      if (statusFilter   !== "all" && t.status   !== statusFilter)   return false;
-      if (priorityFilter !== "all" && t.priority !== priorityFilter) return false;
-      if (projectFilter  !== "all" && t.projectId?._id !== projectFilter) return false;
+    return tasks.filter((task) => {
+      if (statusFilter === "overdue") {
+        if (!isOverdue(task)) return false;
+      } else if (statusFilter === "dueSoon") {
+        if (!isDueSoon(task)) return false;
+      } else if (
+        statusFilter !== "all" &&
+        task.status !== statusFilter
+      ) {
+        return false;
+      }
+
+      if (
+        priorityFilter !== "all" &&
+        task.priority !== priorityFilter
+      ) {
+        return false;
+      }
+
+      if (
+        projectFilter !== "all" &&
+        task.projectId?._id !== projectFilter
+      ) {
+        return false;
+      }
+
       return true;
     });
   }, [tasks, statusFilter, priorityFilter, projectFilter]);
 
-  // Counts for the summary pills
   const counts = useMemo(() => {
-    const now = new Date();
     return {
-      total:      tasks.length,
-      overdue:    tasks.filter(t =>
-        t.dueDate && new Date(t.dueDate) < now && t.status !== "done"
+      total: tasks.length,
+      overdue: tasks.filter(isOverdue).length,
+      inProgress: tasks.filter(
+        (task) => task.status === "in-progress"
       ).length,
-      inProgress: tasks.filter(t => t.status === "in-progress").length,
-      done:       tasks.filter(t => t.status === "done").length,
-      dueSoon:    tasks.filter(t => {
-        if (!t.dueDate || t.status === "done") return false;
-        const diff = (new Date(t.dueDate) - now) / (1000 * 60 * 60 * 24);
-        return diff >= 0 && diff <= 3;
-      }).length,
+      done: tasks.filter(
+        (task) => task.status === "done"
+      ).length,
+      dueSoon: tasks.filter(isDueSoon).length,
     };
   }, [tasks]);
 
-  // Update a task status directly from this page
   const updateStatus = async (taskId, status) => {
     try {
       await api.patch(`/tasks/${taskId}`, { status });
-      setTasks(prev =>
-        prev.map(t => t._id === taskId ? { ...t, status } : t)
+
+      setTasks((prev) =>
+        prev.map((task) =>
+          task._id === taskId
+            ? { ...task, status }
+            : task
+        )
       );
-    } catch {
-      // silent — task stays as-is
+    } catch (err) {
+      throw new Error(
+        err.response?.data?.message ||
+          "Failed to update task status"
+      );
     }
+  };
+
+  const clearFilters = () => {
+    setStatusFilter("all");
+    setPriorityFilter("all");
+    setProjectFilter("all");
   };
 
   return {
@@ -82,10 +124,14 @@ const useMyTasks = () => {
     error,
     counts,
     projects,
-    statusFilter,   setStatusFilter,
-    priorityFilter, setPriorityFilter,
-    projectFilter,  setProjectFilter,
+    statusFilter,
+    setStatusFilter,
+    priorityFilter,
+    setPriorityFilter,
+    projectFilter,
+    setProjectFilter,
     updateStatus,
+    clearFilters,
   };
 };
 

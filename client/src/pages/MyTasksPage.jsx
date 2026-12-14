@@ -1,253 +1,438 @@
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  ListTodo,
+  Clock3,
+  CircleCheck,
+  AlertCircle,
+  CalendarClock,
+  CalendarDays,
+  Circle,
+  ArrowUpRight,
+  Sparkles,
+  SlidersHorizontal,
+  Inbox,
+  Loader2,
+  X,
+} from "lucide-react";
+import toast from "react-hot-toast";
+
 import PageWrapper from "../components/PageWrapper";
 import Sidebar from "../components/Sidebar";
-import Spinner from "../components/Spinner";
 import useMyTasks from "../hooks/useMyTasks";
 import useProjects from "../hooks/useProjects";
+import {
+  isOverdue,
+  formatDueDate,
+} from "../utils/taskDates";
 
-const PRIORITY_COLORS = {
-  low:      "bg-gray-800   text-gray-400",
-  medium:   "bg-blue-950   text-blue-400",
-  high:     "bg-amber-950  text-amber-400",
-  critical: "bg-red-950    text-red-400",
+const PRIORITY_STYLES = {
+  low: "bg-success/10 text-success",
+  medium: "bg-info/10 text-info",
+  high: "bg-warning/10 text-warning",
+  critical: "bg-danger/10 text-danger",
 };
 
-const STATUS_COLORS = {
-  "todo":        "bg-gray-800   text-gray-400",
-  "in-progress": "bg-blue-950   text-blue-400",
-  "review":      "bg-purple-950 text-purple-400",
-  "done":        "bg-green-950  text-green-400",
+const STATUS_STYLES = {
+  todo: "bg-surface-hover text-secondary",
+  "in-progress": "bg-info/10 text-info",
+  review: "bg-primary/10 text-primary",
+  done: "bg-success/10 text-success",
 };
 
-const isOverdue = (task) => {
-  if (!task.dueDate || task.status === "done") return false;
-  return new Date(task.dueDate) < new Date();
+const STATUS_LABELS = {
+  todo: "To do",
+  "in-progress": "In progress",
+  review: "Review",
+  done: "Done",
 };
 
-const formatDate = (dateStr) => {
-  const d = new Date(dateStr);
-  const now = new Date();
-  const diff = Math.floor((d - now) / (1000 * 60 * 60 * 24));
-  if (diff < 0)  return `${Math.abs(diff)}d overdue`;
-  if (diff === 0) return "Due today";
-  if (diff === 1) return "Due tomorrow";
-  return d.toLocaleDateString("en-GB", { day:"numeric", month:"short" });
+const NEXT_STATUS = {
+  todo: "in-progress",
+  "in-progress": "review",
+  review: "done",
+  done: "todo",
 };
 
-// Single task row
-const TaskRow = ({ task, onStatusChange, onNavigate }) => {
+const selectClass =
+  "bg-background border border-border rounded-lg " +
+  "px-3 py-2.5 text-sm text-secondary outline-none " +
+  "focus:border-primary transition";
+
+const SummaryCard = ({
+  label,
+  count,
+  icon: Icon,
+  color,
+  active,
+  onClick,
+}) => (
+  <button
+    type="button"
+    onClick={onClick}
+    aria-pressed={active}
+    className={`text-left p-4 rounded-xl border transition
+      ${
+        active
+          ? "bg-primary/5 border-primary/60"
+          : "bg-surface border-border hover:border-primary/30"
+      }`}
+  >
+    <div className="flex items-center justify-between mb-4">
+      <div
+        className={`w-9 h-9 rounded-lg flex items-center
+          justify-center bg-background ${color}`}
+      >
+        <Icon size={18} />
+      </div>
+
+      {active && (
+        <span className="w-2 h-2 rounded-full bg-primary" />
+      )}
+    </div>
+
+    <p className="text-2xl font-semibold text-foreground">
+      {count}
+    </p>
+
+    <p className="text-xs text-muted mt-1">
+      {label}
+    </p>
+  </button>
+);
+
+const TaskRow = ({
+  task,
+  onStatusChange,
+  onNavigate,
+}) => {
+  const [updating, setUpdating] = useState(false);
+
   const overdue = isOverdue(task);
+  const completed = task.status === "done";
+  const nextStatus = NEXT_STATUS[task.status];
+
+  const handleStatusChange = async () => {
+    if (updating || !nextStatus) return;
+
+    setUpdating(true);
+
+    try {
+      await onStatusChange(task._id, nextStatus);
+      toast.success("Task status updated");
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setUpdating(false);
+    }
+  };
 
   return (
     <motion.div
       layout
-      initial={{ opacity:0, y:4 }}
-      animate={{ opacity:1, y:0 }}
-      exit={{    opacity:0, y:-4 }}
-      className={`flex items-center gap-4 px-5 py-4 border-b
-        border-gray-800 last:border-0 hover:bg-gray-800/40
-        transition group ${overdue ? "bg-red-950/10" : ""}`}
+      initial={{ opacity: 0, y: 4 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -4 }}
+      className={`grid grid-cols-[auto_minmax(0,1fr)]
+        xl:grid-cols-[auto_minmax(0,1fr)_100px_115px_130px]
+        items-center gap-x-4 gap-y-3 px-5 py-4
+        border-b border-border last:border-0
+        hover:bg-surface-hover/40 transition
+        ${overdue ? "bg-danger/5" : ""}`}
     >
-      {/* Status quick-change dot */}
+      {/* Status quick action */}
       <button
-        onClick={() => {
-          const next = {
-            "todo":"in-progress",
-            "in-progress":"review",
-            "review":"done",
-            "done":"todo",
-          }[task.status];
-          onStatusChange(task._id, next);
-        }}
-        title="Click to advance status"
-        className="flex-shrink-0"
+        type="button"
+        disabled={updating || !nextStatus}
+        onClick={handleStatusChange}
+        title={`Move to ${STATUS_LABELS[nextStatus] || "next status"}`}
+        aria-label={`Change status of ${task.title}`}
+        className="flex items-center justify-center
+          w-7 h-7 rounded-lg hover:bg-surface-hover
+          transition disabled:opacity-50"
       >
-        <div className={`w-4 h-4 rounded-full border-2 transition
-          ${task.status === "done"
-            ? "bg-green-500 border-green-500"
-            : "border-gray-600 hover:border-indigo-400"}`}
-        />
+        {updating ? (
+          <Loader2
+            size={18}
+            className="animate-spin text-primary"
+          />
+        ) : completed ? (
+          <CircleCheck
+            size={19}
+            className="text-success"
+          />
+        ) : (
+          <Circle
+            size={19}
+            className="text-muted hover:text-primary"
+          />
+        )}
       </button>
 
-      {/* Task info */}
-      <div className="flex-1 min-w-0">
-        <p className={`text-sm font-medium truncate
-          ${task.status === "done"
-            ? "line-through text-gray-600"
-            : "text-white"}`}>
-          {task.title}
-        </p>
-        {/* Project name — click to go to board */}
-        {task.projectId && (
-          <button
-            onClick={() => onNavigate(task.projectId._id)}
-            className="text-xs text-gray-600 hover:text-indigo-400
-                       transition mt-0.5 text-left"
+      {/* Task information */}
+      <div className="min-w-0">
+        <div className="flex items-center gap-2">
+          <p
+            className={`text-sm font-medium truncate
+              ${
+                completed
+                  ? "line-through text-muted"
+                  : "text-foreground"
+              }`}
           >
-            {task.projectId.name} →
+            {task.title}
+          </p>
+
+          {task.isAiGenerated && (
+            <span
+              title="AI-generated task"
+              className="text-primary shrink-0"
+            >
+              <Sparkles size={14} />
+            </span>
+          )}
+        </div>
+
+        {task.projectId?._id && (
+          <button
+            type="button"
+            onClick={() => onNavigate(task.projectId._id)}
+            className="inline-flex items-center gap-1
+              text-xs text-muted hover:text-primary
+              transition mt-1"
+          >
+            {task.projectId.name}
+            <ArrowUpRight size={12} />
           </button>
         )}
       </div>
 
-      {/* Priority badge */}
-      <span className={`text-xs px-2 py-0.5 rounded-full flex-shrink-0
-        ${PRIORITY_COLORS[task.priority]}`}>
-        {task.priority}
-      </span>
+      {/* Priority */}
+      <div className="col-start-2 xl:col-start-auto">
+        <span
+          className={`inline-flex items-center gap-1.5
+            rounded-md px-2 py-1 text-xs capitalize
+            ${
+              PRIORITY_STYLES[task.priority] ||
+              "bg-surface-hover text-muted"
+            }`}
+        >
+          <span className="w-1.5 h-1.5 rounded-full bg-current" />
+          {task.priority}
+        </span>
+      </div>
 
-      {/* Status badge */}
-      <span className={`text-xs px-2 py-0.5 rounded-full flex-shrink-0
-        hidden sm:inline ${STATUS_COLORS[task.status]}`}>
-        {task.status.replace("-"," ")}
-      </span>
+      {/* Status */}
+      <div className="col-start-2 xl:col-start-auto">
+        <span
+          className={`inline-flex px-2 py-1 rounded-md text-xs
+            ${
+              STATUS_STYLES[task.status] ||
+              "bg-surface-hover text-muted"
+            }`}
+        >
+          {STATUS_LABELS[task.status] || task.status}
+        </span>
+      </div>
 
       {/* Due date */}
-      {task.dueDate && (
-        <span className={`text-xs flex-shrink-0 font-medium
-          ${overdue ? "text-red-400" : "text-gray-500"}`}>
-          {formatDate(task.dueDate)}
-        </span>
-      )}
-
-      {/* AI badge */}
-      {task.isAiGenerated && (
-        <span className="text-xs bg-indigo-950 text-indigo-500
-                         px-2 py-0.5 rounded-full flex-shrink-0
-                         hidden lg:inline">
-          AI
-        </span>
-      )}
+      <div
+        className={`col-start-2 xl:col-start-auto
+          flex items-center gap-1.5 text-xs
+          ${overdue ? "text-danger" : "text-muted"}`}
+      >
+        <CalendarDays size={14} />
+        {formatDueDate(task)}
+      </div>
     </motion.div>
   );
 };
 
-// Summary pill
-const SummaryPill = ({ label, count, color, onClick, active }) => (
-  <button
-    onClick={onClick}
-    className={`flex items-center gap-2 px-4 py-2.5 rounded-xl
-      border transition text-sm font-medium
-      ${active
-        ? "bg-indigo-600 border-indigo-500 text-white"
-        : "bg-gray-900 border-gray-800 text-gray-400 hover:border-gray-700"}`}
-  >
-    <span className={`text-lg font-bold ${active ? "text-white" : color}`}>
-      {count}
-    </span>
-    <span>{label}</span>
-  </button>
-);
-
 const MyTasksPage = () => {
   const navigate = useNavigate();
   const { projects } = useProjects();
+
   const {
-    tasks, loading, error, counts,
+    tasks,
+    loading,
+    error,
+    counts,
     projects: taskProjects,
-    statusFilter,   setStatusFilter,
-    priorityFilter, setPriorityFilter,
-    projectFilter,  setProjectFilter,
+    statusFilter,
+    setStatusFilter,
+    priorityFilter,
+    setPriorityFilter,
+    projectFilter,
+    setProjectFilter,
     updateStatus,
+    clearFilters,
   } = useMyTasks();
+
+  const hasFilters =
+    statusFilter !== "all" ||
+    priorityFilter !== "all" ||
+    projectFilter !== "all";
+
+  const summaryCards = [
+    {
+      label: "Total tasks",
+      count: counts.total,
+      icon: ListTodo,
+      color: "text-primary",
+      filter: "all",
+    },
+    {
+      label: "In progress",
+      count: counts.inProgress,
+      icon: Clock3,
+      color: "text-info",
+      filter: "in-progress",
+    },
+    {
+      label: "Completed",
+      count: counts.done,
+      icon: CircleCheck,
+      color: "text-success",
+      filter: "done",
+    },
+    {
+      label: "Overdue",
+      count: counts.overdue,
+      icon: AlertCircle,
+      color: "text-danger",
+      filter: "overdue",
+    },
+    {
+      label: "Due soon",
+      count: counts.dueSoon,
+      icon: CalendarClock,
+      color: "text-warning",
+      filter: "dueSoon",
+    },
+  ];
 
   return (
     <PageWrapper>
-      <div className="flex min-h-screen bg-gray-950">
+      <div className="flex min-h-screen bg-background">
         <Sidebar projects={projects} />
 
         <main className="flex-1 min-w-0">
-          {/* Page header */}
-          <div className="px-8 py-7 border-b border-gray-800">
-            <h1 className="text-white text-2xl font-semibold">My Tasks</h1>
-            <p className="text-gray-500 text-sm mt-1">
-              All tasks assigned to you across every project
+          {/* Header */}
+          <header className="border-b border-border px-6 py-6 lg:px-8">
+            <div className="flex items-center gap-2 text-xs text-muted mb-3">
+              <span>Workspace</span>
+              <span>/</span>
+              <span className="text-secondary">My Tasks</span>
+            </div>
+
+            <h1 className="text-2xl font-semibold text-foreground">
+              My Tasks
+            </h1>
+
+            <p className="text-sm text-muted mt-1">
+              Manage your assigned work across all projects.
             </p>
-          </div>
+          </header>
 
-          <div className="px-8 py-6">
-
+          <div className="p-6 lg:p-8">
             {loading ? (
-              <div className="flex justify-center py-24">
-                <Spinner size="lg" text="Loading your tasks..." />
-              </div>
-            ) : error ? (
-              <p className="text-red-400 text-sm">{error}</p>
-            ) : (
-              <>
-                {/* Summary pills */}
-                <div className="flex flex-wrap gap-3 mb-6">
-                  <SummaryPill
-                    label="Total"
-                    count={counts.total}
-                    color="text-white"
-                    onClick={() => {
-                      setStatusFilter("all");
-                      setPriorityFilter("all");
-                      setProjectFilter("all");
-                    }}
-                    active={
-                      statusFilter==="all" &&
-                      priorityFilter==="all" &&
-                      projectFilter==="all"
-                    }
-                  />
-                  {counts.overdue > 0 && (
-                    <SummaryPill
-                      label="Overdue"
-                      count={counts.overdue}
-                      color="text-red-400"
-                      onClick={() => setStatusFilter("overdue")}
-                      active={statusFilter==="overdue"}
+              <div className="space-y-6 animate-pulse">
+                <div className="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-5 gap-3">
+                  {Array.from({ length: 5 }).map((_, index) => (
+                    <div
+                      key={index}
+                      className="h-32 bg-surface border border-border rounded-xl"
                     />
-                  )}
-                  <SummaryPill
-                    label="In progress"
-                    count={counts.inProgress}
-                    color="text-blue-400"
-                    onClick={() => setStatusFilter("in-progress")}
-                    active={statusFilter==="in-progress"}
-                  />
-                  {counts.dueSoon > 0 && (
-                    <SummaryPill
-                      label="Due soon"
-                      count={counts.dueSoon}
-                      color="text-amber-400"
-                      onClick={() => setStatusFilter("dueSoon")}
-                      active={statusFilter==="dueSoon"}
-                    />
-                  )}
-                  <SummaryPill
-                    label="Done"
-                    count={counts.done}
-                    color="text-green-400"
-                    onClick={() => setStatusFilter("done")}
-                    active={statusFilter==="done"}
-                  />
+                  ))}
                 </div>
 
-                {/* Filter bar */}
-                <div className="flex flex-wrap gap-3 mb-6">
+                <div className="h-12 bg-surface rounded-lg" />
+
+                <div className="h-72 bg-surface border border-border rounded-xl" />
+              </div>
+            ) : error ? (
+              <div className="flex flex-col items-center text-center
+                border border-border rounded-xl bg-surface py-16 px-4">
+                <AlertCircle
+                  size={32}
+                  className="text-danger mb-3"
+                />
+
+                <h2 className="font-medium text-foreground">
+                  Unable to load tasks
+                </h2>
+
+                <p className="text-sm text-muted mt-1">
+                  {error}
+                </p>
+
+                <button
+                  onClick={() => window.location.reload()}
+                  className="mt-4 px-4 py-2 rounded-lg
+                    bg-primary hover:bg-primary-hover
+                    text-white text-sm transition"
+                >
+                  Try again
+                </button>
+              </div>
+            ) : (
+              <>
+                {/* Summary cards */}
+                <div className="grid grid-cols-2 md:grid-cols-3
+                  2xl:grid-cols-5 gap-3 mb-8">
+                  {summaryCards.map((card) => (
+                    <SummaryCard
+                      key={card.filter}
+                      {...card}
+                      active={
+                        card.filter === "all"
+                          ? !hasFilters
+                          : statusFilter === card.filter
+                      }
+                      onClick={() => {
+                        if (card.filter === "all") {
+                          clearFilters();
+                        } else {
+                          setStatusFilter(card.filter);
+                        }
+                      }}
+                    />
+                  ))}
+                </div>
+
+                {/* Filters */}
+                <div className="flex flex-wrap items-center gap-3 mb-6">
+                  <div className="flex items-center gap-2
+                    text-sm text-muted mr-1">
+                    <SlidersHorizontal size={16} />
+                    Filters
+                  </div>
+
                   <select
+                    aria-label="Filter by status"
                     value={statusFilter}
-                    onChange={e => setStatusFilter(e.target.value)}
-                    className="bg-gray-900 border border-gray-800 text-gray-300
-                               rounded-lg px-3 py-2 text-sm focus:outline-none
-                               focus:border-indigo-500"
+                    onChange={(e) =>
+                      setStatusFilter(e.target.value)
+                    }
+                    className={selectClass}
                   >
                     <option value="all">All statuses</option>
                     <option value="todo">To do</option>
                     <option value="in-progress">In progress</option>
                     <option value="review">Review</option>
                     <option value="done">Done</option>
+                    <option value="overdue">Overdue</option>
+                    <option value="dueSoon">Due soon</option>
                   </select>
 
                   <select
+                    aria-label="Filter by priority"
                     value={priorityFilter}
-                    onChange={e => setPriorityFilter(e.target.value)}
-                    className="bg-gray-900 border border-gray-800 text-gray-300
-                               rounded-lg px-3 py-2 text-sm focus:outline-none
-                               focus:border-indigo-500"
+                    onChange={(e) =>
+                      setPriorityFilter(e.target.value)
+                    }
+                    className={selectClass}
                   >
                     <option value="all">All priorities</option>
                     <option value="critical">Critical</option>
@@ -257,75 +442,109 @@ const MyTasksPage = () => {
                   </select>
 
                   <select
+                    aria-label="Filter by project"
                     value={projectFilter}
-                    onChange={e => setProjectFilter(e.target.value)}
-                    className="bg-gray-900 border border-gray-800 text-gray-300
-                               rounded-lg px-3 py-2 text-sm focus:outline-none
-                               focus:border-indigo-500"
+                    onChange={(e) =>
+                      setProjectFilter(e.target.value)
+                    }
+                    className={`${selectClass} max-w-52`}
                   >
                     <option value="all">All projects</option>
-                    {taskProjects.map(p => (
-                      <option key={p._id} value={p._id}>{p.name}</option>
+
+                    {taskProjects.map((project) => (
+                      <option
+                        key={project._id}
+                        value={project._id}
+                      >
+                        {project.name}
+                      </option>
                     ))}
                   </select>
 
-                  {/* Clear filters */}
-                  {(statusFilter!=="all" ||
-                    priorityFilter!=="all" ||
-                    projectFilter!=="all") && (
+                  {hasFilters && (
                     <button
-                      onClick={() => {
-                        setStatusFilter("all");
-                        setPriorityFilter("all");
-                        setProjectFilter("all");
-                      }}
-                      className="text-xs text-gray-500 hover:text-white
-                                 px-3 py-2 rounded-lg border border-gray-800
-                                 hover:border-gray-700 transition"
+                      onClick={clearFilters}
+                      className="inline-flex items-center gap-1.5
+                        text-xs text-muted hover:text-foreground
+                        transition px-2 py-2"
                     >
+                      <X size={14} />
                       Clear filters
                     </button>
                   )}
                 </div>
 
-                {/* Task count */}
-                <p className="text-xs text-gray-600 mb-3">
-                  {tasks.length} task{tasks.length !== 1 ? "s" : ""}
-                  {(statusFilter !== "all" ||
-                    priorityFilter !== "all" ||
-                    projectFilter !== "all") && " (filtered)"}
-                </p>
+                {/* Task list heading */}
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="text-sm font-semibold text-foreground">
+                    Assigned tasks
+                  </h2>
 
-                {/* Task list */}
+                  <span className="text-xs text-muted">
+                    {tasks.length} of {counts.total} tasks
+                  </span>
+                </div>
+
+                {/* Empty state */}
                 {tasks.length === 0 ? (
-                  <div className="text-center py-24 border border-dashed
-                                  border-gray-800 rounded-2xl">
-                    <p className="text-gray-500 text-sm mb-1">
-                      {statusFilter !== "all" ||
-                       priorityFilter !== "all" ||
-                       projectFilter !== "all"
-                        ? "No tasks match your filters"
-                        : "No tasks assigned to you yet"}
+                  <div className="flex flex-col items-center
+                    justify-center text-center border border-dashed
+                    border-border rounded-xl py-20 px-4">
+                    <div className="w-14 h-14 rounded-xl bg-surface
+                      flex items-center justify-center mb-4">
+                      <Inbox size={25} className="text-muted" />
+                    </div>
+
+                    <h3 className="text-sm font-medium text-foreground">
+                      {hasFilters
+                        ? "No matching tasks"
+                        : "No assigned tasks yet"}
+                    </h3>
+
+                    <p className="text-xs text-muted mt-2">
+                      {hasFilters
+                        ? "Try changing or clearing your filters."
+                        : "Tasks assigned to you will appear here."}
                     </p>
-                    {statusFilter === "all" &&
-                     priorityFilter === "all" &&
-                     projectFilter === "all" && (
-                      <p className="text-gray-700 text-xs">
-                        Ask a project owner to assign tasks to you
-                      </p>
+
+                    {hasFilters && (
+                      <button
+                        onClick={clearFilters}
+                        className="text-sm text-primary hover:underline mt-4"
+                      >
+                        Clear filters
+                      </button>
                     )}
                   </div>
                 ) : (
-                  <div className="bg-gray-900 border border-gray-800
-                                  rounded-2xl overflow-hidden">
-                    {tasks.map(task => (
-                      <TaskRow
-                        key={task._id}
-                        task={task}
-                        onStatusChange={updateStatus}
-                        onNavigate={(pid) => navigate(`/board/${pid}`)}
-                      />
-                    ))}
+                  <div className="bg-surface border border-border
+                    rounded-xl overflow-hidden">
+
+                    {/* Desktop table header */}
+                    <div className="hidden xl:grid
+                      grid-cols-[auto_minmax(0,1fr)_100px_115px_130px]
+                      items-center gap-4 px-5 py-3
+                      bg-sidebar border-b border-border
+                      text-xs font-medium text-muted">
+                      <span className="w-7" />
+                      <span>Task name</span>
+                      <span>Priority</span>
+                      <span>Status</span>
+                      <span>Due date</span>
+                    </div>
+
+                    <AnimatePresence initial={false}>
+                      {tasks.map((task) => (
+                        <TaskRow
+                          key={task._id}
+                          task={task}
+                          onStatusChange={updateStatus}
+                          onNavigate={(projectId) =>
+                            navigate(`/board/${projectId}`)
+                          }
+                        />
+                      ))}
+                    </AnimatePresence>
                   </div>
                 )}
               </>
