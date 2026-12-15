@@ -16,9 +16,6 @@ const http = require("http");
 const {Server} = require("socket.io");
 const registerSocketHandlers = require("./sockets");
 
-
-
-
 const app = express();
 const PORT = process.env.PORT || 5000;
 
