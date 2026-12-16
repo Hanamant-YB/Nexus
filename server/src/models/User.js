@@ -45,7 +45,7 @@ userSchema.pre('save',async function(){
 });
 userSchema.methods.comparePassword = async function(candidatePassword){
     try{
-        isMatched = await bcrypt.compare(candidatePassword, this.password);
+        const isMatched = await bcrypt.compare(candidatePassword, this.password);
         return isMatched;
     }catch(err){
         throw err;

@@ -1,4 +1,5 @@
 const express = require("express");
+const helmet =  require("helmet");
 const path = require("path");
 
 require("dotenv").config({
@@ -16,6 +17,13 @@ const http = require("http");
 const {Server} = require("socket.io");
 const registerSocketHandlers = require("./sockets");
 
+const requiredEnv = ["JWT_SECRET","CLIENT_ORIGIN"];
+for(const key of requiredEnv){
+    if(!process.env[key]?.trim()){
+        throw new Error(`Missing environment variable:${key}`);
+    }
+}
+
 const app = express();
 const PORT = process.env.PORT || 5000;
 
@@ -30,11 +38,19 @@ const io = new Server(server,{
 app.set("io",io)
 //MAKE IT IO ACCESSIABLE ANYWHERE VIA APP.GET("IO")
 
-app.use(cors());
-app.use(express.json());
+// app.use(cors());
+app.use(helmet());
+app.use(cors({
+    origin:process.env.CLIENT_ORIGIN,
+    methods:["GET","POST","PATCH","PUT","DELETE"],
+    allowedHeaders:["Content-Type","Authorization"]
+}));
+app.use(express.json({
+    limit:"100kb",
+}));
 
 const logrequest = (req,res,next) =>{
-    console.log(`[${new Date().toLocaleDateString()}] Requested api ${req.originalUrl}`);
+    console.log(`[${new Date().toISOString()}]  ${req.method} ${req.path}`);
     // console.log(req.body);
     next();
 }

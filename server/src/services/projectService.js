@@ -1,4 +1,5 @@
-
+const User = require("../models/User");
+const mongoose = require("mongoose");
 const Project = require("../models/Project");
 const Task = require("../models/Task");
 const{AppError} = require("../middlewares/errorHandler");
@@ -110,32 +111,51 @@ const deleteProject = async (projectId, userId) => {
   return { message: "Project deleted successfully" };
 };
 
-// Add member to project — owner or admin only
-const addMember = async (projectId, targetUserId, role, requesterId) => {
+// Add member to project — owner only
+const addMember = async (projectId, targetUserId, requesterId) => {
   const project = await Project.findById(projectId);
-  if (!project) throw new AppError("Project not found", 404);
 
-  // Only owner or admin can add members
-  const requester = project.members.find(
-    (m) => m.userId.toString() === requesterId.toString()
-  );
-  if (!requester || !["owner", "admin"].includes(requester.role)) {
-    throw new AppError("Only owners and admins can add members", 403);
+  if (!project) {
+    throw new AppError("Project not found", 404);
   }
 
-  // Check user is not already a member
+  // Only the actual project owner can add members
+  if (project.ownerId.toString() !== requesterId.toString()) {
+    throw new AppError("Only the project owner can add members", 403);
+  }
+
+  // Validate target user ID
+  if (
+    typeof targetUserId !== "string" ||
+    !mongoose.isValidObjectId(targetUserId)
+  ) {
+    throw new AppError("Invalid user ID", 400);
+  }
+
+  // Verify that the target user exists
+  const targetUser = await User.exists({ _id: targetUserId });
+
+  if (!targetUser) {
+    throw new AppError("User not found", 404);
+  }
+
+  // Check whether the user is already a member
   const alreadyMember = project.members.some(
-    (m) => m.userId.toString() === targetUserId.toString()
+    (m) => m.userId.equals(targetUserId)
   );
+
   if (alreadyMember) {
     throw new AppError("User is already a member of this project", 409);
   }
 
-  // Add them
-  project.members.push({ userId: targetUserId, role: role || "member" });
+  // Backend controls the membership role
+  project.members.push({
+    userId: targetUserId,
+    role: "member",
+  });
+
   await project.save();
 
-  // Return populated project so frontend gets full member info
   return await Project.findById(projectId)
     .populate("members.userId", "name email");
 };

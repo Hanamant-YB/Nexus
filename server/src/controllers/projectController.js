@@ -14,7 +14,7 @@ const create = async(req,res,next)=>{
         res.status(201).json({
             success:true,
             message:"Project created",
-            project:project,
+            data:project,
         });
     }catch(err){
         next(err);
@@ -76,29 +76,31 @@ const getAllMembers = async(req,res,next)=>{
 }
 
 //add member 
-const addProjectMembers = async(req,res,next)=>{
-    try{
-        const{userId,role} = req.body;
-        if(!userId){
-            return res.status(400).json({
-                success:false,
-                message:"userId is required"
-            });
-        }
-        const members = await addMember(
-            req.params.id,
-            userId,
-            role,
-            req.user.id
-        );
-        res.status(200).json({
-            success:true,
-            data:members
-        });
-    }catch(err){
-        next(err);
-    }    
-}
+const addProjectMembers = async (req, res, next) => {
+  try {
+    const { userId } = req.body || {};
+
+    if (!userId) {
+      return res.status(400).json({
+        success: false,
+        message: "userId is required",
+      });
+    }
+
+    const members = await addMember(
+      req.params.id,
+      userId,
+      req.user.id
+    );
+
+    res.status(200).json({
+      success: true,
+      data: members,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
 
 //remove member from the project
 const removeMemberOfProject = async(req,res,next)=>{
