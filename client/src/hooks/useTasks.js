@@ -3,9 +3,9 @@ import {io} from "socket.io-client";
 import api from "../api/axios";
 
 //connect to socket server once
-const socket = io("http://localhost:3000",{
-    transports:["websocket"],
-    autoConnect:false
+const socket = io(import.meta.env.VITE_SOCKET_URL, {
+    transports: ["websocket"],
+    autoConnect: false
 });
 
 const useTasks = (projectId) =>{
