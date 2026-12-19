@@ -1,3 +1,4 @@
 .env
 node_modules/
-atlas-credentials
+atlas-credentials.env
+git pull --rebase origin main
