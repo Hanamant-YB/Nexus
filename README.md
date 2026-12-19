@@ -26,16 +26,6 @@ Create a project, invite teammates, assign tasks, and track progress on a shared
 
 > The application is deployed. The first request may take longer after a period of backend inactivity.
 
-<!--
-Optional: add actual, non-sensitive application screenshots to docs/screenshots/
-and uncomment the following image links once those files are committed.
-
-## Product preview
-
-![Dashboard](docs/screenshots/dashboard.png)
-![Kanban board](docs/screenshots/board.png)
--->
-
 ## Highlights
 
 | Feature | What it does |
@@ -46,6 +36,24 @@ and uncomment the following image links once those files are committed.
 | **Live collaboration** | Broadcast task creation, updates, and deletion to project rooms using Socket.IO. |
 | **My Tasks** | Browse assigned work across projects and filter by status, priority, and project. |
 | **Access control** | Authenticate users with JWT and enforce project-level membership and roles on protected operations. |
+
+## Product preview
+
+### Project workspace
+
+![Kanban board](docs/screenshots/board.webp)
+
+### Project dashboard
+
+![Dashboard](docs/screenshots/dashboard.webp)
+
+### AI-powered task planning
+
+![AI task planning](docs/screenshots/ai-task.webp)
+
+### Team collaboration
+
+![Team management](docs/screenshots/team.png)
 
 ## Architecture
 
@@ -216,4 +224,3 @@ For task creation, `:id` is a project ID. For individual task retrieval, updates
 MCA Graduate · Backend-oriented Full-Stack Developer
 
 [GitHub](https://github.com/Hanamant-YB) · [LinkedIn](https://www.linkedin.com/in/hanamant-y-b-215144394/)
-
