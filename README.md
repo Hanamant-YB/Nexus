@@ -41,7 +41,7 @@ Create a project, invite teammates, assign tasks, and track progress on a shared
 
 ### Project workspace
 
-![Kanban board](screenshots/board.webp)
+![Kanban board](screenshots/Kanban-Board.png)
 
 ### Project dashboard
 
@@ -49,11 +49,11 @@ Create a project, invite teammates, assign tasks, and track progress on a shared
 
 ### AI-powered task planning
 
-![AI task planning](screenshots/Ai Task Creation.png)
+![AI task planning](screenshots/Ai-Task-Creation.png)
 
 ### Team collaboration
 
-![Team management](screenshots/team.png)
+![Team management](screenshots/Team-Management.png)
 
 ## Architecture
 
